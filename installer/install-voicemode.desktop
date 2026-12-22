@@ -1,0 +1,8 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=Install VoiceMode for Decky
+Exec=bash -c "f=\\$HOME/.cache/install-voicemode.sh; if curl -fsSL --create-dirs --connect-timeout 60 -o \\$f https://github.com/pedrocolon93/decky-voicemode/releases/latest/download/install.sh; then bash \\$f; else echo 'The download failed. Check your internet connection.'; read; fi"
+Icon=steamdeck-gaming-return
+Terminal=true
+Type=Application
+StartupNotify=false

@@ -18,21 +18,30 @@ commands, change settings and manage files while you play.
 
 ## Install
 
-There is no ready-made download yet, so you need a computer with Node, pnpm and SSH access to the Deck.
+You need [Decky Loader](https://decky.xyz) first. Pick one:
+
+- **Desktop Mode:** [download the installer](https://github.com/pedrocolon93/decky-voicemode/releases/latest/download/install-voicemode.desktop),
+  double-click it and enter your Deck's password. Run it again to update.
+- **Gaming Mode, no password:** turn on Developer mode in Decky's settings under General. Then, under
+  Developer, paste this into Install Plugin from URL:
+
+      https://github.com/pedrocolon93/decky-voicemode/releases/latest/download/decky-voicemode.zip
+
+Then set it up:
+
+1. Open VoiceMode in the Quick Access Menu and choose **Set up speech and agents**, near the bottom.
+   Install speech and at least one agent. None of it needs the sudo password.
+2. Sign in. Codex shows a code to enter on your phone. For Claude Code, open Konsole in Desktop Mode,
+   run `claude` and follow the prompts. OpenCode has free models that need no account.
+
+### From a computer
+
+To build it yourself, with Node, pnpm and SSH access to the Deck:
 
     pnpm install
     scripts/deploy.sh deck@DECK_ADDRESS
 
-Then, on the Deck:
-
-1. Open Decky's settings and turn on Developer mode under General.
-2. Under Developer, choose Install Plugin from ZIP File and pick `Downloads/decky-voicemode.zip`.
-3. Open VoiceMode in the Quick Access Menu and choose **Set up speech and agents**, near the bottom.
-   Install speech and at least one agent. None of it needs the sudo password.
-4. Sign in. Codex shows a code to enter on your phone. For Claude Code, open Konsole in Desktop Mode,
-   run `claude` and follow the prompts. OpenCode has free models that need no account.
-
-You can also do the setup over SSH: add `--voice` for speech and
+This copies a ZIP to the Deck's Downloads folder for Decky's Install Plugin from ZIP File. Add `--voice` for speech and
 [VoiceMode](https://github.com/mbailey/voicemode) for terminal sessions, and `--agents` for Codex and
 OpenCode. `--sudo` installs the plugin directly, asks for the Deck's sudo password and restarts Decky.
 
@@ -94,10 +103,13 @@ must listen on the network, not only on `127.0.0.1`.
 | `main.py`, `py_modules/voicebridge/` | Backend; standard library only |
 | `server/` | Local speech server and its locked dependencies |
 | `scripts/` | Packaging, deployment, Deck setup and removal |
+| `installer/` | Double-click installer, published with each release |
 | `docs/design.md` | Decisions, and what was checked on the Deck |
 
 Logs on the Deck: `~/homebrew/logs/decky-voicemode/` and
 `journalctl --user -u decky-voicemode-speech`. Neither contains what you say.
+
+To release a version, set it in `package.json` and push a matching tag, such as `v0.2.0`.
 
 To remove the speech setup, run `scripts/uninstall-voice.sh` on the Deck. Remove the plugin from
 Decky's plugin list.
