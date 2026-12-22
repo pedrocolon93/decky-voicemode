@@ -82,8 +82,10 @@ separately for each agent.
 | Also edit files | Reading and searching, plus changing files in the chosen folder |
 | Do anything | Every command, plus connected accounts such as email, without asking. Admin commands still ask |
 
-Codex can also run commands at the first two levels, inside a sandbox that blocks changes outside what
-the level allows. Below "Do anything" it ignores `~/.codex/config.toml`, including any MCP servers there.
+Below "Do anything", Codex can still run commands, inside a sandbox that blocks changes outside what the
+level allows. There it also ignores `~/.codex/config.toml`, including any MCP servers there.
+
+The starting folder is `~/voicemode`, which is empty. Choose a project folder to work on it.
 
 ### Admin commands
 
@@ -95,8 +97,6 @@ says it needs your OK, and a pop-up shows the exact command. Enter your Deck's p
 - If a game covers the pop-up, open VoiceMode in the Quick Access Menu and choose **Review and answer**.
 - An approved command runs to the end, even if you interrupt the agent.
 - System updates can undo changes to SteamOS itself, such as packages installed with `pacman`.
-
-The starting folder is `~/voicemode`, which is empty. Choose a project folder to work on it.
 
 ### Voices
 
