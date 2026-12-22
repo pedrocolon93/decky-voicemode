@@ -1,34 +1,98 @@
 # decky-voicemode
 
-A Steam Deck **Decky Loader** plugin + userland voice bridge that lets you drive **Claude Code** (and optionally Orca) hands-free via **2-way voice (STT + TTS)** directly from SteamOS Gaming Mode using a controller shortcut or Quick Access Menu (`...`), piggybacking on **VoiceMode** (`mbailey/voicemode`) and SteamOS's built-in PipeWire audio stack.
+Talk to Claude Code, Codex or OpenCode from Steam Deck Gaming Mode. Hold two back buttons, speak, let go, and hear
+the answer without leaving your game.
 
-## Goal
+- **Trigger:** a button shortcut (default L4 + R4) or Talk in the Quick Access Menu.
+- **Speech:** on the Deck, on another computer on your network, or in the cloud. Listening and
+  speaking are set separately.
+- **Agents:** Claude Code, Codex and OpenCode. Each keeps one ongoing conversation per folder and is
+  read-only unless you allow more.
+- **Other targets:** dictate into the focused text field, or send text to an Orca terminal.
+- **No system changes:** everything lives under `/home/deck` and needs no root access.
 
-- Trigger voice input from anywhere in Steam Deck Gaming Mode via Decky Loader (Quick Access Menu toggle + configurable Steam Input / `SteamClient.Input` push-to-talk controller combo, e.g. back paddles `L4`/`R4` or `L1+R1`).
-- Capture audio via PipeWire (`pw-record` / `libportaudio.so.2`), transcribe via local **Whisper** STT (or optional LAN/cloud OpenAI-compatible endpoint such as a paired Mac/GPU box), send to **Claude Code** (`claude` CLI or `voicemode` MCP session), and play spoken responses back via **Kokoro TTS** (or Piper/cloud TTS) over PipeWire (`pw-play` / `paplay`)—without leaving a running game.
-- Stay **100% userland under `/home/deck`** (no `steamos-readonly disable`, survives SteamOS A/B updates).
+## Install
 
-## Target Steam Deck Environment (Verified)
+You need Node, pnpm and SSH access to the Deck.
 
-- **Host:** `deck@192.168.68.132` (key-based SSH auth works from this Mac)
-- **OS:** SteamOS 3.9.5 (`holo`, immutable rootfs)
-- **Decky Loader:** Installed and running (`plugin_loader.service`, plugins live in `/home/deck/homebrew/plugins/`)
-- **Already installed on Deck:**
-  - `claude` CLI `v2.1.322` (`/home/deck/.local/bin/claude`)
-  - PipeWire / PulseAudio / ALSA tools: `/usr/bin/pw-record`, `/usr/bin/arecord`, `/usr/bin/pw-play`, `/usr/bin/paplay`
-  - Internal mic source: `alsa_loopback_device.alsa_input.pci-0000_04_00.5-platform-nau8821-max.HiFi__Internal_Mic__source`
-  - Shared libs: `libportaudio.so.2`, `libvulkan_radeon.so`, `libvulkan.so.1`
-  - Input/UI: `/dev/uinput`, `/usr/bin/xdotool`
-  - Apps: `/home/deck/Applications/Orca.AppImage`
-- **Not yet installed on Deck (install in userland under `/home/deck`):** `uv`, `voicemode` (`mbailey/voicemode`), local Whisper/Kokoro services (or optional LAN endpoint configuration).
+    pnpm install
+    scripts/deploy.sh deck@DECK_ADDRESS --voice --agents
 
-## Planned Architecture
+`--voice` sets up speech on the Deck and [VoiceMode](https://github.com/mbailey/voicemode) for
+terminal sessions (about 1.1 GB). Leave it out if speech runs elsewhere.
+`--agents` installs Codex and OpenCode (about 330 MB to download). Then, on the Deck:
 
-1. **Voice Backend (Option 1 — VoiceMode / OpenAI-compatible local or LAN STT+TTS):**
-   - Install `uv` + `voicemode` (`mbailey/voicemode`) under `/home/deck` on the Steam Deck, configuring local Whisper STT (`:2022/v1`) and Kokoro TTS (`:8880/v1`)—with settings in the Decky UI to point to either local on-Deck endpoints, LAN endpoints (Mac/GPU host), or cloud APIs.
-   - Register `voicemode` MCP with Claude Code (`claude mcp add --scope user voicemode -- uvx --refresh voice-mode`) and support driving persistent Claude Code sessions (e.g. via `claude -p --resume` / `tmux` / `voicemode`).
-2. **Decky Loader Plugin (`decky-voicemode`):**
-   - **Frontend (React / `@decky/ui`):** Quick Access Menu controls (Push-to-Talk / Toggle Listen, active Claude session/working directory selector, transcript & response history preview, STT/TTS endpoint settings, controller combo binding via `SteamClient.Input`).
-   - **Backend (Python Decky `main.py`):** Captures mic audio via PipeWire (`pw-record` running as user `deck` with `XDG_RUNTIME_DIR=/run/user/1000`), calls STT endpoint, dispatches prompt to Claude Code session, synthesizes/streams TTS reply back via `pw-play`, and pushes live state updates to the Decky UI.
-3. **Deployment & Testing on Steam Deck:**
-   - Build Decky plugin bundle (`dist/index.js`, `main.py`, `plugin.json`, `package.json`) on this Mac and deploy/test over SSH against `deck@192.168.68.132`.
+1. Open Decky's settings and turn on Developer mode under General.
+2. Under Developer, choose Install Plugin from ZIP File and pick `Downloads/decky-voicemode.zip`.
+3. Sign in to the agents you want, in Konsole or over SSH: `claude` or `codex login --device-auth`.
+   OpenCode has free models that need no account.
+4. Open VoiceMode in the Quick Access Menu. Setup, at the bottom, lists anything still missing.
+
+`scripts/deploy.sh deck@DECK_ADDRESS --sudo` installs the plugin directly instead. It asks for the
+Deck's sudo password and restarts Decky.
+
+## Use
+
+| | |
+|---|---|
+| Hold the shortcut | Records until you let go |
+| Talk in the menu, or "Press to start and stop" | Records until you pause or press again |
+| Press while it is working or speaking | Interrupts, and listens again |
+
+Game sound from the speakers can stop the pause from being noticed. Holding the shortcut avoids that.
+
+### Choosing a model
+
+The model list comes from the agent itself, so it shows what your account can use. Claude Code cannot
+list models, so its names (Fable, Opus, Sonnet, Haiku) each mean the latest version. OpenCode's free
+models are run by other companies, which receive what you say and the files the agent reads.
+
+### What the agent can do
+
+Speech recognition makes mistakes and nobody can answer a permission prompt mid-game, so anything
+that would ask is refused.
+
+The level is set separately for each agent.
+
+| Setting | Allows |
+|---|---|
+| Read files and search (default) | Reading, searching files and the web |
+| Also edit files | The above, plus changing files in the chosen folder |
+| Do anything | Every command, plus connected accounts such as email, without asking |
+
+Codex can also run commands at the first two levels, inside a sandbox that blocks changes outside what
+the level allows. Below "Do anything" it ignores `~/.codex/config.toml`, including any MCP servers there.
+
+The starting folder is `~/voicemode`, which is empty. Choose a project folder to work on it.
+
+### Voices
+
+Choose one under Speech; it plays a sample. On the Deck there are 28 natural Kokoro voices, and Lessac,
+which starts speaking soonest.
+
+### Speech on another computer
+
+Any server with OpenAI's `/v1/audio/transcriptions` and `/v1/audio/speech` works. It must return
+24 kHz mono 16-bit audio for `response_format: pcm`, as OpenAI and Kokoro-FastAPI do. The server
+must listen on the network, not only on `127.0.0.1`.
+
+## Develop
+
+    pnpm run typecheck && pnpm run build
+    pnpm test                      # needs pytest
+    scripts/package.sh             # out/decky-voicemode.zip
+    scripts/check_speech.py        # speech round trip against a running server
+
+| Path | |
+|---|---|
+| `src/` | Quick Access Menu panel |
+| `main.py`, `py_modules/voicebridge/` | Backend; standard library only |
+| `server/` | Local speech server and its locked dependencies |
+| `scripts/` | Packaging, deployment, Deck setup and removal |
+| `docs/design.md` | Decisions, and what was checked on the Deck |
+
+Logs on the Deck: `~/homebrew/logs/decky-voicemode/` and
+`journalctl --user -u decky-voicemode-speech`. Neither contains what you say.
+
+To remove the speech setup, run `scripts/uninstall-voice.sh` on the Deck. Remove the plugin from
+Decky's plugin list.

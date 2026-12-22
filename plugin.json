@@ -1,0 +1,11 @@
+{
+  "name": "VoiceMode",
+  "author": "Pedro Colon",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["voice", "claude", "accessibility"],
+    "description": "Talk to Claude Code from Gaming Mode.",
+    "image": ""
+  }
+}
