@@ -9,7 +9,8 @@ import sys
 import time
 
 args = sys.argv[1:]
-prompt = sys.stdin.read()
+asking = "--permission-prompt-tool" in args
+prompt = json.loads(sys.stdin.readline())["message"]["content"] if asking else sys.stdin.read()
 mode = os.environ.get("FAKE_AGENT", "ok")
 kind = "codex" if args[0] == "exec" else "opencode" if args[0] == "run" else "claude"
 resumed = {"claude": "--resume", "codex": "resume", "opencode": "--session"}[kind] in args
@@ -37,6 +38,14 @@ def claude():
     if mode == "slow":
         delta("Starting now, this will take a very long while. ")
         time.sleep(30)
+    if mode == "asks":
+        out(type="control_request", request_id="r1", request={
+            "subtype": "can_use_tool", "tool_name": "Bash", "input": {"command": "rm -r old\u202e"}})
+        answer = json.loads(sys.stdin.readline())["response"]
+        delta(f"I was told {answer['response']['behavior']} for {answer['request_id']}. ")
+        out(type="result", is_error=False, result="x", session_id="sess-1")
+        sys.stdin.read()  # Like Claude, stay until stdin closes.
+        return
     print("not json")
     out(type="stream_event",
         event={"type": "content_block_start", "content_block": {"type": "tool_use", "name": "Read"}})

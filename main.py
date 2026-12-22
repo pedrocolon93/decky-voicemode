@@ -6,9 +6,11 @@ from typing import Any
 import decky  # type: ignore
 
 from voicebridge import agents, speech
+from voicebridge.approvals import AdminServer
 from voicebridge.buttons import BUTTONS, ComboMatcher, DeckController, valid_combo
 from voicebridge.config import Config
 from voicebridge.engine import Engine
+from voicebridge.env import child_env
 from voicebridge.setup import Setup, status
 
 LEARN_SECONDS = 10
@@ -23,6 +25,13 @@ class Plugin:
         for warning in self.config.load():
             decky.logger.warning(warning)
         self.engine = Engine(self.config, decky.emit, decky.logger)
+        self.admin = AdminServer(
+            os.path.join(child_env()["XDG_RUNTIME_DIR"], "decky-voicemode.sock"),
+            self.engine.approvals, self.engine.admin_asker, decky.logger)
+        try:
+            await self.admin.start()
+        except OSError as e:
+            decky.logger.warning("Admin commands are not available: %s", e)
         self.setup = Setup(
             os.path.join(decky.DECKY_PLUGIN_DIR, "scripts"), lambda state: decky.emit("voicemode_setup", state))
         self.matcher = ComboMatcher(self._pressed, self._released)
@@ -34,6 +43,7 @@ class Plugin:
         self.controller.stop()
         await self.setup.cancel()
         await self.engine.close()
+        await self.admin.close()
         for task in list(self.tasks):
             task.cancel()
 
@@ -114,6 +124,9 @@ class Plugin:
 
     async def cancel(self) -> None:
         await self.engine.cancel()
+
+    async def answer_approval(self, question: int, allow: bool, password: str = "") -> None:
+        self.engine.approvals.answer(question, allow, password)
 
     async def new_session(self) -> None:
         await self.engine.cancel()

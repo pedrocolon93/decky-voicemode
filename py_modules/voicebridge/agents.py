@@ -1,21 +1,55 @@
 """Where a transcript goes: a coding agent's session or an Orca terminal."""
 import asyncio
+import contextlib
 import json
 import os
+import shlex
 import shutil
 import signal
-from typing import Any, AsyncIterator, Iterator
+from pathlib import Path
+from typing import Any, AsyncIterator, Awaitable, Callable, Iterator
 
 from .env import child_env
 
+# Levels where the agent can run commands, so it may also ask to run one as admin.
+ADMIN_LEVELS = ("ask", "full")
+ADMIN_HELPER = str(Path(__file__).resolve().parents[2] / "scripts" / "voicemode-admin")
 VOICE_PROMPT = (
-    "You are being used by voice on a Steam Deck. The user's messages are speech transcripts and may "
-    "contain recognition mistakes; ask if a request is ambiguous or risky. Your replies are read aloud: "
-    "keep them short and conversational, in plain sentences without tables, lists or long code. "
+    "You are being used by voice on a Steam Deck. Your replies are read aloud, so answer in one short "
+    "sentence, two at most, unless the user asks for more detail. Give the outcome in plain spoken words: "
+    "no lists, tables, code, links or file paths. Work silently, without announcing or narrating steps. "
+    "The user's messages are speech transcripts and may contain recognition mistakes; ask if a request is "
+    "ambiguous or risky. "
+)
+DENIED_PROMPT = (
     "Nobody can answer permission prompts. If an action is denied, say so and mention that access can be "
     "changed in the VoiceMode plugin settings."
 )
+ADMIN_PROMPT = (
+    "Never use sudo or ask for a password. To run a command as admin, run: "
+    f"python3 {shlex.quote(ADMIN_HELPER)} COMMAND ARGUMENTS. The user sees that exact command in a pop-up and "
+    "allows or refuses it, so keep it short and readable, ask for one thing at a time, and allow several "
+    "minutes for it to finish. If the user refuses, do not try another way."
+)
+
+
+def voice_prompt(permission: str) -> str:
+    return VOICE_PROMPT + (ADMIN_PROMPT if permission in ADMIN_LEVELS else DENIED_PROMPT)
+
+
+def is_admin_request(command: str) -> bool:
+    """Whether a shell command does nothing but call the admin helper, which asks the user itself."""
+    if any(c in command for c in ";&|<>$`\\\n\r(){}*?~#!["):
+        return False
+    try:
+        return shlex.split(command)[:2] == ["python3", ADMIN_HELPER]
+    except ValueError:
+        return False
+
+
 Event = tuple[str, str]
+# Called with a title and the details; returns whether the user allowed it.
+Approve = Callable[[str, str], Awaitable[bool]]
 
 
 class AgentError(Exception):
@@ -74,6 +108,13 @@ class Agent:
     def environment(self, permission: str) -> dict[str, str]:
         return {}
 
+    def encode(self, prompt: str, permission: str) -> bytes:
+        return prompt.encode()
+
+    async def respond(self, event: dict[str, Any], approve: Approve) -> bytes | None:
+        """Answer a permission question from the agent, or return None if the event is not one."""
+        return None
+
     def parse(self, event: dict[str, Any], turn: dict[str, Any]) -> Iterator[Event]:
         """Yield ("text", words), ("tool", activity) or ("session", id).
 
@@ -101,7 +142,7 @@ class Agent:
         return AgentError(f"{self.label} stopped: {detail[-300:] or 'no reply'}")
 
     async def ask(self, prompt: str, cwd: str, permission: str, session: str | None = None,
-                  model: str = "") -> AsyncIterator[Event]:
+                  model: str = "", approve: Approve | None = None) -> AsyncIterator[Event]:
         args = [self.binary(), *self.command(permission, session, model)]
         try:
             proc = await asyncio.create_subprocess_exec(
@@ -116,9 +157,11 @@ class Agent:
         try:
             try:
                 # stdin keeps the transcript out of the process list and away from option parsing.
-                proc.stdin.write(prompt.encode())
+                proc.stdin.write(self.encode(prompt, permission))
                 await proc.stdin.drain()
-                proc.stdin.close()
+                # At the "ask" level, stdin stays open to carry the user's answers.
+                if permission != "ask":
+                    proc.stdin.close()
             except (BrokenPipeError, ConnectionResetError):
                 pass
             async for line in proc.stdout:
@@ -126,9 +169,17 @@ class Agent:
                     event = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(event, dict):
-                    for item in self.parse(event, turn):
-                        yield item
+                if not isinstance(event, dict):
+                    continue
+                if approve and (answer := await self.respond(event, approve)):
+                    with contextlib.suppress(ConnectionError):
+                        proc.stdin.write(answer)
+                        await proc.stdin.drain()
+                    continue
+                for item in self.parse(event, turn):
+                    yield item
+                if turn["done"] or turn["error"]:
+                    proc.stdin.close()
             await proc.wait()
             err = (await stderr).decode(errors="replace").strip()
             if turn["error"] or not turn["done"]:
@@ -145,18 +196,57 @@ class Claude(Agent):
     READ_TOOLS = "Read,Glob,Grep,WebSearch"
     PERMISSIONS = {
         "read": ["--permission-mode", "manual", "--allowedTools", READ_TOOLS],
+        "ask": ["--permission-mode", "manual", "--allowedTools", READ_TOOLS],
         "edit": ["--permission-mode", "acceptEdits", "--allowedTools", READ_TOOLS],
         "full": ["--permission-mode", "bypassPermissions"],
     }
+    ASK = ["--input-format", "stream-json", "--permission-prompts", "host", "--permission-prompt-tool", "stdio"]
 
     def command(self, permission, session, model):
         args = [
             "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--append-system-prompt", VOICE_PROMPT, "--permission-prompts", "none", *self.PERMISSIONS[permission],
-            # The plugin already speaks replies; VoiceMode's own tool would talk over it.
-            "--disallowedTools", "mcp__voicemode",
+            "--append-system-prompt", voice_prompt(permission),
+            # Otherwise a resumed conversation keeps the instructions it started with.
+            "--system-prompt-snapshot", "off",
+            *(self.ASK if permission == "ask" else ["--permission-prompts", "none"]), *self.PERMISSIONS[permission],
+            # The plugin already speaks replies; VoiceMode's own tool would talk over it. Questions with
+            # several choices cannot be answered from the pop-up, so Claude has to say them instead.
+            "--disallowedTools", "mcp__voicemode,AskUserQuestion",
         ]
         return args + (["--model", model] if model else []) + (["--resume", session] if session else [])
+
+    def environment(self, permission):
+        # Commands normally stop after two minutes, which is short for a pop-up plus an update.
+        return {"BASH_DEFAULT_TIMEOUT_MS": "600000"} if permission in ADMIN_LEVELS else {}
+
+    def encode(self, prompt, permission):
+        if permission != "ask":
+            return prompt.encode()
+        return json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}).encode() + b"\n"
+
+    async def respond(self, event, approve):
+        if event.get("type") != "control_request":
+            return None
+        request = event.get("request") or {}
+        reply: dict[str, Any] = {"subtype": "error", "request_id": event.get("request_id"), "error": "Not supported"}
+        if request.get("subtype") == "can_use_tool":
+            allowed = await self._allowed(request, approve)
+            decision = ({"behavior": "allow", "updatedInput": request.get("input") or {}} if allowed else
+                        {"behavior": "deny", "message": "The user did not allow this. Do not try another way."})
+            reply = {"subtype": "success", "request_id": event.get("request_id"), "response": decision}
+        return json.dumps({"type": "control_response", "response": reply}).encode() + b"\n"
+
+    async def _allowed(self, request: dict[str, Any], approve: Approve) -> bool:
+        tool, given = request.get("tool_name") or "a tool", request.get("input") or {}
+        if tool == "Bash":
+            command = str(given.get("command", ""))
+            return is_admin_request(command) or await approve("Claude wants to run this", command)
+        path = given.get("file_path") or given.get("notebook_path")
+        if path and tool in ("Edit", "Write", "NotebookEdit"):
+            words = given.get("new_string") or given.get("content") or given.get("new_source") or ""
+            return await approve("Claude wants to change this file", f"{path}\n\n{words}")
+        name = request.get("display_name") or tool
+        return await approve(f"Claude wants to use {name}", json.dumps(given, indent=2, ensure_ascii=False))
 
     def parse(self, event, turn):
         kind = event.get("type")
@@ -210,7 +300,7 @@ class Codex(Agent):
     def command(self, permission, session, model):
         args = [
             "exec", "--json", "--skip-git-repo-check", *self.PERMISSIONS[permission],
-            "-c", f"developer_instructions={json.dumps(VOICE_PROMPT)}",
+            "-c", f"developer_instructions={json.dumps(voice_prompt(permission))}",
         ]
         if permission != "full":
             args += ["-c", 'approval_policy="never"']
@@ -288,7 +378,7 @@ class OpenCode(Agent):
         return args + (["--model", model] if model else []) + (["--session", session] if session else [])
 
     def environment(self, permission):
-        agent = {"mode": "primary", "system": VOICE_PROMPT, "permissions": self.PERMISSIONS[permission]}
+        agent = {"mode": "primary", "system": voice_prompt(permission), "permissions": self.PERMISSIONS[permission]}
         return {"OPENCODE_CONFIG_CONTENT": json.dumps({"agents": {self.AGENT: agent}})}
 
     def parse(self, event, turn):

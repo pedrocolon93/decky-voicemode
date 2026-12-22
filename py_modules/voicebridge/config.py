@@ -44,7 +44,7 @@ CHOICES = {
     "target": {"claude", "codex", "opencode", "dictation", "orca"},
     "trigger_mode": {"hold", "toggle"},
     "combo_source": {"deck", "steam"},
-    "claude_permission": {"read", "edit", "full"},
+    "claude_permission": {"read", "ask", "edit", "full"},
     "codex_permission": {"read", "edit", "full"},
     "opencode_permission": {"read", "edit", "full"},
     "stt_provider": {"local", "lan", "cloud"},

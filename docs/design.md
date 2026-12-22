@@ -40,12 +40,33 @@ stored per agent and folder.
 
 | | Permission levels come from | If the rules are not applied |
 |---|---|---|
-| Claude Code | `--permission-mode`, allowed tools | Prompts are denied |
+| Claude Code | `--permission-mode`, allowed tools | Prompts are denied, or shown to the user at "ask" |
 | Codex | Its sandbox (read-only, workspace-write) | The sandbox is a required flag |
 | OpenCode | An injected `voicemode` agent, starting from deny | It exits: agent not found |
 
 OpenCode allows everything by default and normally uses a shared background server, which would not see
 the injected rules, so it is always run with `--standalone`.
+
+Claude Code normally replays the instructions a conversation started with. `--system-prompt-snapshot off`
+makes the current access level and the "one or two sentences" rule apply to resumed conversations too.
+
+## Asking the user
+
+At the "ask" level, Claude Code sends each permission question as a `control_request` on stdout and waits for
+a `control_response` on stdin. Codex and OpenCode have no equivalent in the commands used here.
+
+Admin commands work the same way for every agent that can run commands:
+
+    agent -> scripts/voicemode-admin -> unix socket (0600) -> plugin -> pop-up -> sudo -k -S
+
+- The plugin runs `sudo`, not the agent, so the password never passes through a process the agent started.
+- The pop-up shows the arguments that will run, with invisible and direction-changing characters escaped.
+- `sudo -k` remembers nothing, and the command's stdin is `/dev/null`, so it cannot read the password.
+- Two wrong passwords end the request, because SteamOS locks the account after three.
+- Questions are only accepted while an agent is working. Interrupting, no answer, or the agent giving up means no.
+
+This guards against mistakes and misheard requests. It cannot contain a hostile agent at "Do anything",
+which runs as the same user as the plugin.
 
 ## Speech
 
@@ -64,7 +85,8 @@ terminal, so it stays in Desktop Mode.
 ## Safety
 
 - Voice input is error-prone, so the default permission level only allows reading and searching. "Edit files" and "Full access" are explicit choices.
-- Nobody can answer a permission prompt, so anything that would prompt is denied.
+- Anything that would prompt is denied, unless the level is "Ask me for anything else".
+- Admin commands always need the user's password in a pop-up.
 - The API key is stored in a 0600 file, never returned to the UI, and only sent to the cloud
   endpoint, which must use HTTPS. Redirects are refused.
 - Audio is held in memory and never written to disk by the plugin.

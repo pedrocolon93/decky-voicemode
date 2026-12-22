@@ -19,7 +19,8 @@ commands, change settings and manage files while you play.
 - **Speech:** on the Deck, on another computer on your network, or in the cloud. Listening and
   speaking are set separately.
 - **Agents:** Claude Code, Codex and OpenCode. Each keeps one ongoing conversation per folder and is
-  read-only unless you allow more.
+  read-only unless you allow more. Answers are a sentence or two, since you hear them.
+- **You approve admin commands:** a pop-up shows the exact command and asks for your password.
 - **Other targets:** dictate into the focused text field, or send text to an Orca terminal.
 - **No system changes:** everything lives under `/home/deck`. Only the double-click installer asks for
   your password, because Decky protects its plugin folder.
@@ -71,19 +72,29 @@ models are run by other companies, which receive what you say and the files the 
 
 ### What the agent can do
 
-Speech recognition makes mistakes and nobody can answer a permission prompt mid-game, so anything
-that would ask is refused.
-
-The level is set separately for each agent.
+Speech recognition makes mistakes, so an agent starts out only able to look. The level is set
+separately for each agent.
 
 | Setting | Allows |
 |---|---|
 | Read files and search (default) | Reading, searching files and the web |
-| Also edit files | The above, plus changing files in the chosen folder |
-| Do anything | Every command, plus connected accounts such as email, without asking |
+| Ask me for anything else (Claude only) | Reading and searching freely. For anything else, a pop-up shows what it wants to do |
+| Also edit files | Reading and searching, plus changing files in the chosen folder |
+| Do anything | Every command, plus connected accounts such as email, without asking. Admin commands still ask |
 
 Codex can also run commands at the first two levels, inside a sandbox that blocks changes outside what
 the level allows. Below "Do anything" it ignores `~/.codex/config.toml`, including any MCP servers there.
+
+### Admin commands
+
+At "Ask me for anything else" and "Do anything", say something like "restart Bluetooth". The agent
+says it needs your OK, and a pop-up shows the exact command. Enter your Deck's password to allow it once.
+
+- The password goes straight to `sudo` for that command. It is not saved, and the agent is not given it.
+- If you don't answer within two minutes, or you interrupt, the answer is no.
+- If a game covers the pop-up, open VoiceMode in the Quick Access Menu and choose **Review and answer**.
+- An approved command runs to the end, even if you interrupt the agent.
+- System updates can undo changes to SteamOS itself, such as packages installed with `pacman`.
 
 The starting folder is `~/voicemode`, which is empty. Choose a project folder to work on it.
 

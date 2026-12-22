@@ -8,9 +8,10 @@ import {
 import { useEffect, useState } from "react";
 import { FaMicrophone } from "react-icons/fa";
 import {
-  Agent, Config, ConfigPatch, Permission, Phase, Problems, Provider, State, cancel, check, getState, learnCombo, newSession,
+  Agent, Approval, Config, ConfigPatch, Permission, Phase, Problems, Provider, State, cancel, check, getState, learnCombo, newSession,
   setConfig, testVoice, toggle,
 } from "./backend";
+import { ApprovalModal } from "./ApprovalModal";
 import { Conversation } from "./Conversation";
 import { OptionPicker } from "./OptionPicker";
 import { SetupModal } from "./SetupModal";
@@ -36,6 +37,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const showError = (e: unknown) => {
   toaster.toast({ title: "VoiceMode", body: message(e) });
 };
+
+const openApproval = (approval: Approval) => showModal(<ApprovalModal approval={approval} onError={showError} />);
 
 function EditModal(props: {
   title: string; value: string; password?: boolean; description?: string;
@@ -151,7 +154,7 @@ function Content() {
     showModal(
       <ConfirmModal
         strTitle={`Give ${AGENTS[agent]} full access?`}
-        strDescription="It will run any command, change any of your files, and act in connected accounts, such as email, without asking. It goes by what it thinks you said."
+        strDescription="It will run any command, change any of your files, and act in connected accounts, such as email, without asking. Only admin commands still ask you. It goes by what it thinks you said."
         strOKButtonText="Allow full access"
         bDestructiveWarning
         onOK={() => set(permission)}
@@ -169,11 +172,18 @@ function Content() {
       <PanelSection>
         <PanelSectionRow>
           <Field
-            label={state.phase === "thinking" && state.activity ? state.activity : PHASES[state.phase]}
+            label={state.approval ? "Waiting for your OK" : state.phase === "thinking" && state.activity ? state.activity : PHASES[state.phase]}
             description={state.error || undefined}
             bottomSeparator="none"
           />
         </PanelSectionRow>
+        {state.approval && (
+          <PanelSectionRow>
+            <ButtonItem layout="below" label={state.approval.title} onClick={() => openApproval(state.approval!)}>
+              Review and answer
+            </ButtonItem>
+          </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={() => toggle().catch(showError)}>
             {state.phase === "recording" ? "Send" : busy ? "Interrupt and talk" : "Talk"}
@@ -217,6 +227,7 @@ function Content() {
                 label={`${AGENTS[agent]} can`}
                 rgOptions={[
                   { data: "read", label: "Read files and search" },
+                  ...(agent === "claude" ? [{ data: "ask", label: "Ask me for anything else" }] : []),
                   { data: "edit", label: "Also edit files" },
                   { data: "full", label: "Do anything" },
                 ]}
@@ -444,10 +455,20 @@ function Content() {
 export default definePlugin(() => {
   let phase: Phase = "idle";
   let lastError = "";
+  let shown: { id: number; close: () => void } | null = null;
   const onState = addEventListener<[State]>("voicemode_state", (s) => {
     // Toasts are the only feedback visible over a running game.
     if (s.phase === "recording" && phase !== "recording") {
       toaster.toast({ title: "Listening", body: "Speak now", duration: 1500, playSound: false });
+    }
+    if (shown && s.approval?.id !== shown.id) {
+      shown.close();
+      shown = null;
+    }
+    if (s.approval && !shown) {
+      const approval = s.approval;
+      shown = { id: approval.id, close: openApproval(approval).Close };
+      toaster.toast({ title: "Waiting for your OK", body: approval.title, onClick: () => openApproval(approval) });
     }
     if (s.error && s.error !== lastError) showError(s.error);
     phase = s.phase;
@@ -467,6 +488,7 @@ export default definePlugin(() => {
     content: <Content />,
     icon: <FaMicrophone />,
     onDismount() {
+      shown?.close();
       removeEventListener("voicemode_state", onState);
       removeEventListener("voicemode_dictate", onDictate);
       setSteamInput(false);

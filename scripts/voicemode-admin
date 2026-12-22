@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Ask the user, in a pop-up on the Deck, to run one command as admin. Used by the agents.
+
+Usage: voicemode-admin COMMAND [ARGUMENT...]
+"""
+import json
+import os
+import socket
+import sys
+
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
+path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "decky-voicemode.sock")
+link = socket.socket(socket.AF_UNIX)
+try:
+    link.connect(path)
+except OSError:
+    sys.exit("VoiceMode is not running, so nobody can approve this. Nothing ran.")
+link.sendall(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd()}).encode() + b"\n")
+for line in link.makefile("rb"):
+    message = json.loads(line)
+    if "exit" in message:
+        sys.exit(message["exit"])
+    sys.stdout.write(message["out"])
+    sys.stdout.flush()
+sys.exit("VoiceMode stopped before the command finished.")

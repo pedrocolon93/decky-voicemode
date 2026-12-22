@@ -11,6 +11,6 @@ cp dist/index.js "$stage/dist/"
 mkdir "$stage/py_modules/voicebridge"
 cp py_modules/voicebridge/*.py "$stage/py_modules/voicebridge/"
 cp server/speech_server.py server/requirements.txt "$stage/server/"
-cp scripts/install-voice.sh scripts/uninstall-voice.sh scripts/install-agents.sh "$stage/scripts/"
+cp scripts/install-voice.sh scripts/uninstall-voice.sh scripts/install-agents.sh scripts/voicemode-admin "$stage/scripts/"
 (cd out && zip -qr -X decky-voicemode.zip decky-voicemode)
 echo "Built out/decky-voicemode.zip"

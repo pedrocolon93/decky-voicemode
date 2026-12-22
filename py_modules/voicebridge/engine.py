@@ -7,6 +7,7 @@ from collections import deque
 from typing import Any, Awaitable, Callable
 
 from . import agents, audio, speech
+from .approvals import Approvals
 from .config import Config
 from .text import Speakable
 
@@ -30,18 +31,38 @@ class Engine:
         self._task: asyncio.Task | None = None
         self._recorder: audio.Recorder | None = None
         self._cues: set[asyncio.Task] = set()
+        self.approvals = Approvals(self.notify, self._announce)
+        self._agent: agents.Agent | None = None  # Set while an agent is working.
+        self._sentences: asyncio.Queue | None = None
 
     def snapshot(self) -> dict[str, Any]:
         return {
             "phase": self.phase,
             "error": self.error,
             "activity": self.activity,
+            "approval": self.approvals.pending,
             "history": list(self.history),
             "has_session": bool(self.config.session(self.config["target"])),
         }
 
     async def notify(self) -> None:
         await self._emit("voicemode_state", self.snapshot())
+
+    def _announce(self, title: str) -> None:
+        """Say that a question is waiting, since the pop-up may be behind a game."""
+        if self._sentences:
+            self._sentences.put_nowait(f"{title.replace(' this', ' something')}. Is that OK?")
+        else:
+            self._cue(START_CUE)
+
+    def admin_asker(self) -> str | None:
+        """The agent that may ask to run admin commands right now."""
+        agent = self._agent
+        allowed = agent and self.config[f"{agent.name}_permission"] in agents.ADMIN_LEVELS
+        return agent.label if allowed else None
+
+    async def _approve(self, title: str, detail: str) -> bool:
+        return await self.approvals.ask(title, detail) is not None
 
     async def _set(self, phase: str, activity: str = "") -> None:
         self.phase = phase
@@ -166,6 +187,8 @@ class Engine:
         reply = {"role": "assistant", "name": agent.label, "text": ""}
         sentences: asyncio.Queue[str | None] = asyncio.Queue()
         speaker = asyncio.create_task(self._speak(sentences)) if self.config["speak"] else None
+        self._agent = agent
+        self._sentences = sentences if speaker else None
         try:
             try:
                 await self._stream(agent, prompt, cwd, self.config.session(agent.name), reply, sentences)
@@ -173,11 +196,14 @@ class Engine:
                 self.log.info("Saved session is gone; starting a new one")
                 self.config.set_session(agent.name, cwd, None)
                 await self._stream(agent, prompt, cwd, None, reply, sentences)
+            self._agent = self._sentences = None
             if speaker:
                 sentences.put_nowait(None)
                 await self._set("speaking")
                 await speaker
         finally:
+            self._agent = self._sentences = None
+            self.approvals.refuse()
             if speaker:
                 speaker.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -186,7 +212,8 @@ class Engine:
     async def _stream(self, agent: agents.Agent, prompt: str, cwd: str, session: str | None,
                       reply: dict[str, str], sentences: asyncio.Queue) -> None:
         speakable = Speakable()
-        stream = agent.ask(prompt, cwd, self.config[f"{agent.name}_permission"], session, self.config[f"{agent.name}_model"])
+        stream = agent.ask(prompt, cwd, self.config[f"{agent.name}_permission"], session,
+                           self.config[f"{agent.name}_model"], self._approve)
         async with contextlib.aclosing(stream):
             async for kind, value in stream:
                 if kind == "session":

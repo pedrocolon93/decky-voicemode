@@ -5,7 +5,7 @@ export type Provider = "local" | "lan" | "cloud";
 
 export type Agent = "claude" | "codex" | "opencode";
 
-export type Permission = "read" | "edit" | "full";
+export type Permission = "read" | "ask" | "edit" | "full";
 
 export interface Turn {
   role: "user" | "assistant";
@@ -18,10 +18,20 @@ export interface Option {
   label: string;
 }
 
+/** A question from an agent that is waiting for the user. */
+export interface Approval {
+  id: number;
+  title: string;
+  detail: string;
+  password: boolean;
+  problem: string;
+}
+
 export interface State {
   phase: Phase;
   error: string;
   activity: string;
+  approval: Approval | null;
   history: Turn[];
   has_session: boolean;
 }
@@ -65,6 +75,7 @@ export const getState = callable<[], { config: Config; state: State }>("get_stat
 export const setConfig = callable<[ConfigPatch], Config>("set_config");
 export const toggle = callable("toggle");
 export const cancel = callable("cancel");
+export const answerApproval = callable<[number, boolean, string]>("answer_approval");
 export const newSession = callable("new_session");
 export const testVoice = callable("test_voice");
 export const learnCombo = callable("learn_combo");
