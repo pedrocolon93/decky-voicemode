@@ -1,6 +1,6 @@
 {
   "name": "decky-voicemode",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Talk to Claude Code, Codex or OpenCode from Steam Deck Gaming Mode.",
   "type": "module",
   "private": true,

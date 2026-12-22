@@ -51,6 +51,7 @@ export interface Config {
   opencode_model: string;
   speak: boolean;
   cues: boolean;
+  indicator: boolean;
   silence_seconds: number;
   stt_provider: Provider;
   stt_local_model: string;

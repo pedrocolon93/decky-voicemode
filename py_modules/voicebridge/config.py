@@ -22,6 +22,7 @@ DEFAULTS: dict[str, Any] = {
     "opencode_model": "",
     "speak": True,
     "cues": True,
+    "indicator": True,
     "silence_seconds": 1.5,
     "max_seconds": 120,
     "stt_provider": "local",

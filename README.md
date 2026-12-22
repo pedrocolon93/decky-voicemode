@@ -62,6 +62,9 @@ OpenCode. `--sudo` installs the plugin directly, asks for the Deck's sudo passwo
 | Talk in the menu, or "Press to start and stop" | Records until you pause or press again |
 | Press while it is working or speaking | Interrupts, and listens again |
 
+A small notification stays in the corner from when you start talking until the reply ends, showing what
+the agent is doing. Steam holds other notifications back until then. To turn it off, use **Show progress over games**.
+
 Game sound from the speakers can stop the pause from being noticed. Holding the shortcut avoids that.
 
 ### Choosing a model

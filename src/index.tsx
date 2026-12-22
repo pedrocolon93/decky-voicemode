@@ -8,22 +8,15 @@ import {
 import { useEffect, useState } from "react";
 import { FaMicrophone } from "react-icons/fa";
 import {
-  Agent, Approval, Config, ConfigPatch, Permission, Phase, Problems, Provider, State, cancel, check, getState, learnCombo, newSession,
+  Agent, Approval, Config, ConfigPatch, Permission, Problems, Provider, State, cancel, check, getState, learnCombo, newSession,
   setConfig, testVoice, toggle,
 } from "./backend";
 import { ApprovalModal } from "./ApprovalModal";
 import { Conversation } from "./Conversation";
+import { PHASES, hideIndicator, updateIndicator } from "./indicator";
 import { OptionPicker } from "./OptionPicker";
 import { SetupModal } from "./SetupModal";
 import { setSteamInput } from "./steamInput";
-
-const PHASES: Record<Phase, string> = {
-  idle: "Ready",
-  recording: "Listening",
-  transcribing: "Writing down what you said",
-  thinking: "Working on it",
-  speaking: "Speaking",
-};
 
 const AGENTS: Record<Agent, string> = { claude: "Claude", codex: "Codex", opencode: "OpenCode" };
 
@@ -32,6 +25,8 @@ const PROVIDERS: { data: Provider; label: string }[] = [
   { data: "lan", label: "Computer on my network" },
   { data: "cloud", label: "Cloud" },
 ];
+
+let showProgress = true;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const showError = (e: unknown) => {
@@ -108,6 +103,7 @@ function Content() {
   const save = async (patch: ConfigPatch) => {
     const saved = await setConfig(patch);
     updateConfig(saved);
+    showProgress = saved.indicator;
     setSteamInput(saved.combo_enabled && saved.combo_source === "steam");
   };
   const set = (patch: ConfigPatch) => void save(patch).catch(showError);
@@ -318,6 +314,14 @@ function Content() {
           <ToggleField label="Start and stop sounds" checked={config.cues} onChange={(cues) => set({ cues })} />
         </PanelSectionRow>
         <PanelSectionRow>
+          <ToggleField
+            label="Show progress over games"
+            description="Stays in the corner until the reply ends"
+            checked={config.indicator}
+            onChange={(indicator) => set({ indicator })}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
           <DropdownItem
             label="Understand me using"
             rgOptions={PROVIDERS}
@@ -453,32 +457,31 @@ function Content() {
 }
 
 export default definePlugin(() => {
-  let phase: Phase = "idle";
   let lastError = "";
+  let waiting: Approval | null = null;
   let shown: { id: number; close: () => void } | null = null;
   const onState = addEventListener<[State]>("voicemode_state", (s) => {
-    // Toasts are the only feedback visible over a running game.
-    if (s.phase === "recording" && phase !== "recording") {
-      toaster.toast({ title: "Listening", body: "Speak now", duration: 1500, playSound: false });
-    }
+    // Notifications are the only feedback visible over a running game.
+    updateIndicator(s, showProgress, () => waiting && openApproval(waiting));
+    waiting = s.approval;
     if (shown && s.approval?.id !== shown.id) {
       shown.close();
       shown = null;
     }
     if (s.approval && !shown) {
-      const approval = s.approval;
-      shown = { id: approval.id, close: openApproval(approval).Close };
-      toaster.toast({ title: "Waiting for your OK", body: approval.title, onClick: () => openApproval(approval) });
+      shown = { id: s.approval.id, close: openApproval(s.approval).Close };
     }
     if (s.error && s.error !== lastError) showError(s.error);
-    phase = s.phase;
     lastError = s.error;
   });
   const onDictate = addEventListener<[string]>("voicemode_dictate", (text) => {
     (window as any).SteamClient.Input.ControllerKeyboardSendText(text);
   });
   getState().then(
-    ({ config }) => setSteamInput(config.combo_enabled && config.combo_source === "steam"),
+    ({ config }) => {
+      showProgress = config.indicator;
+      setSteamInput(config.combo_enabled && config.combo_source === "steam");
+    },
     (e) => console.error("[VoiceMode] could not load settings", e),
   );
 
@@ -489,6 +492,7 @@ export default definePlugin(() => {
     icon: <FaMicrophone />,
     onDismount() {
       shown?.close();
+      hideIndicator();
       removeEventListener("voicemode_state", onState);
       removeEventListener("voicemode_dictate", onDictate);
       setSteamInput(false);
