@@ -6,6 +6,11 @@ the answer without leaving your game.
 It's a fantastic way to control the Deck itself, too: with full access turned on, the agent can run
 commands, change settings and manage files while you play.
 
+[![Install on Steam Deck](https://img.shields.io/badge/Install%20on%20Steam%20Deck-download-1A9FFF?style=for-the-badge&logo=steamdeck&logoColor=white)](https://github.com/pedrocolon93/decky-voicemode/releases/latest/download/install-voicemode.desktop)
+
+**Easy install:** on your Deck, in Desktop Mode, download the installer above and double-click it. You need
+[Decky Loader](https://decky.xyz) first. [Other ways to install](#install)
+
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrocolon93)
 
 - **Trigger:** a button shortcut (default L4 + R4) or Talk in the Quick Access Menu.
@@ -14,7 +19,8 @@ commands, change settings and manage files while you play.
 - **Agents:** Claude Code, Codex and OpenCode. Each keeps one ongoing conversation per folder and is
   read-only unless you allow more.
 - **Other targets:** dictate into the focused text field, or send text to an Orca terminal.
-- **No system changes:** everything lives under `/home/deck` and needs no root access.
+- **No system changes:** everything lives under `/home/deck`. Only the double-click installer asks for
+  your password, because Decky protects its plugin folder.
 
 ## Install
 
