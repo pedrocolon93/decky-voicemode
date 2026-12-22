@@ -6,6 +6,8 @@ the answer without leaving your game.
 It's a fantastic way to control the Deck itself, too: with full access turned on, the agent can run
 commands, change settings and manage files while you play.
 
+![Animation: hold the L4 and R4 back buttons, ask how much space is left, and Claude wakes up on screen and answers.](docs/demo.gif)
+
 [![Install on Steam Deck](https://img.shields.io/badge/Install%20on%20Steam%20Deck-download-1A9FFF?style=for-the-badge&logo=steamdeck&logoColor=white)](https://github.com/pedrocolon93/decky-voicemode/releases/latest/download/install-voicemode.desktop)
 
 **Easy install:** on your Deck, in Desktop Mode, download the installer above and double-click it. You need

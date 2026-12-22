@@ -1,0 +1,135 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>VoiceMode demo animation</title>
+<style>body{margin:0;background:#a9dccf}canvas{display:block;width:800px;height:450px}</style>
+<canvas id="c" width="1600" height="900"></canvas>
+<script>
+// Source of ../demo.gif. Open it in a browser to watch; run render.sh after changing it.
+const DURATION = 9;
+const C = { back: "#a9dccf", shade: "#8fcabb", shell: "#2b3150", edge: "#3b4369", key: "#4d5682", dark: "#1d2239",
+  sky: "#5b6bb5", hill: "#46549a", near: "#35417e", sun: "#ffd27a", voice: "#ff7d5c", cream: "#fff6e6", ink: "#252b47" };
+const FONT = "'Avenir Next', 'Nunito Sans', sans-serif";
+const ASK = "How much space do I have left?", ANSWER = "You have 212 gigabytes free.";
+const g = document.getElementById("c").getContext("2d");
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const at = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (x) => x * x * (3 - 2 * x);
+const spring = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.exp(-6 * x) * Math.cos(9 * x));
+const mix = (a, b, x) => a + (b - a) * x;
+function box(x, y, w, h, r, fill) { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function dot(x, y, r, fill) { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function words(text, x, y, size, fill, align = "center", weight = 600) {
+  g.font = `${weight} ${size}px ${FONT}`; g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = fill; g.fillText(text, x, y);
+}
+function shell(fill) {
+  g.fillStyle = fill; g.beginPath();
+  g.moveTo(-272, -118); g.quadraticCurveTo(0, -128, 272, -118); g.quadraticCurveTo(318, -114, 322, -60);
+  g.quadraticCurveTo(332, 40, 314, 112); g.quadraticCurveTo(298, 148, 262, 128); g.quadraticCurveTo(226, 112, 190, 112);
+  g.lineTo(-190, 112); g.quadraticCurveTo(-226, 112, -262, 128); g.quadraticCurveTo(-298, 148, -314, 112);
+  g.quadraticCurveTo(-332, 40, -322, -60); g.quadraticCurveTo(-318, -114, -272, -118); g.fill();
+}
+function backView(press) {
+  shell(C.shell);
+  box(-150, -84, 300, 60, 14, C.edge);
+  for (let i = 0; i < 11; i++) box(-124 + i * 23, -72, 9, 36, 4.5, C.dark);
+  box(-120, 8, 240, 72, 12, C.edge);
+  for (const s of [-1, 1]) {
+    // From behind, L is on the right.
+    const side = s < 0 ? "R" : "L";
+    for (const [n, y] of [[4, -34], [5, 26]]) {
+      const p = n === 4 ? press : 0;
+      g.save(); g.translate(s * 246, y + 18); g.scale(1 - 0.07 * p, 1 - 0.07 * p);
+      box(-31, -21, 62, 46, 13, C.dark);
+      box(-31, -24 + 4 * p, 62, 44, 13, p > 0.5 ? C.voice : C.key);
+      words(side + n, 0, -1 + 4 * p, 19, p > 0.5 ? C.cream : "#c3caea");
+      g.restore();
+    }
+  }
+}
+function frontView(t) {
+  shell(C.shell);
+  for (const s of [-1, 1]) {
+    dot(s * 232, -62, 23, C.dark); dot(s * 232, -62, 16, C.key);
+    box(s * 246 - 27, 2, 54, 54, 10, C.edge);
+  }
+  box(-303, -70, 34, 11, 3, C.key); box(-291.5, -81.5, 11, 34, 3, C.key);
+  for (const [x, y] of [[0, -13], [13, 0], [0, 13], [-13, 0]]) dot(287 + x, -64 + y, 6.5, C.key);
+  box(-196, -104, 392, 200, 10, C.dark);
+  g.save(); g.beginPath(); g.roundRect(-188, -96, 376, 184, 5); g.clip(); screen(t); g.restore();
+}
+const BARS = 9;
+function level(t, i) { return 0.5 + 0.5 * Math.sin(t * 13 + i * 1.9) * Math.sin(t * 7.3 + i * 0.8); }
+function screen(t) {
+  g.fillStyle = C.sky; g.fillRect(-188, -96, 376, 184);
+  dot(152, -26, 19, C.sun);
+  for (const [fill, base, height, step, shift] of [[C.hill, 24, 26, 62, 0.4], [C.near, 52, 18, 41, 2]]) {
+    g.fillStyle = fill; g.beginPath(); g.moveTo(-188, 90);
+    for (let x = -188; x <= 188; x += 4) g.lineTo(x, base - height * Math.sin(x / step + shift));
+    g.lineTo(188, 90); g.fill();
+  }
+  const heard = at(t, 2.4, 3.9), form = spring(at(t, 4.3, 5.3)), talk = at(t, 5.5, 5.6) * (1 - at(t, 7.5, 7.7));
+  const appear = ease(at(t, 2.0, 2.3)), wake = ease(at(t, 4.95, 5.15));
+  // What the user says.
+  const asked = ASK.split(" "), said = asked.slice(0, Math.ceil(heard * asked.length)).join(" ");
+  if (said) {
+    g.font = `600 17px ${FONT}`; const w = g.measureText(said).width + 28;
+    box(-w / 2, -84, w, 34, 17, C.cream); words(said, 0, -66, 17, C.ink);
+  }
+  // The voice: nine bars while listening, which gather into the agent.
+  const hop = -9 * Math.sin(Math.PI * at(t, 5.0, 5.4));
+  const cx = mix(0, -140, ease(at(t, 5.2, 5.6))), cy = 28 + hop;
+  g.save(); g.translate(cx, cy); g.scale(appear, appear);
+  for (let i = 0; i < BARS; i++) {
+    const k = i - (BARS - 1) / 2;
+    const live = 12 + 50 * level(t, i) * (t < 4.1 ? 1 : 1 - at(t, 4.1, 4.3)) * (1 - 0.09 * Math.abs(k));
+    const body = 2 * Math.sqrt(Math.max(0, 33 * 33 - (k * 7) ** 2)) + 6 * talk * level(t, i) + 5 * (i % 2);
+    const h = mix(live, body, form), w = mix(9, 8.4, form);
+    box(k * mix(19, 6.9, form) - w / 2, -h / 2, w, h, 4.2, C.voice);
+  }
+  if (wake > 0) {
+    const blink = 1 - Math.sin(Math.PI * at(t, 6.4, 6.55));
+    for (const s of [-1, 1]) {
+      const h = Math.max(1.5, 13 * wake * blink);
+      box(s * 10 - 4, -6 - h / 2, 8, h, 4, C.ink);
+    }
+    if (talk > 0.5) box(-5, 7, 10, 3 + 7 * level(t * 1.2, 2), 3, C.ink);
+    else {
+      g.strokeStyle = C.ink; g.lineWidth = 3; g.lineCap = "round";
+      g.beginPath(); g.arc(0, 5, 7, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    }
+  }
+  g.restore();
+  // What the agent says back.
+  const answer = ANSWER.split(" "), reply = answer.slice(0, Math.ceil(at(t, 5.6, 7.0) * answer.length)).join(" ");
+  if (reply) {
+    g.font = `600 17px ${FONT}`; const w = g.measureText(reply).width + 28;
+    g.fillStyle = C.voice; g.beginPath(); g.moveTo(-96, 28); g.lineTo(-82, 20); g.lineTo(-82, 36); g.fill();
+    box(-86, 8, w, 40, 16, C.voice); words(reply, -72, 29, 17, C.ink, "left");
+  }
+}
+function draw(t) {
+  t %= DURATION;
+  g.setTransform(2, 0, 0, 2, 0, 0);
+  g.fillStyle = C.back; g.fillRect(0, 0, 800, 450);
+  const press = ease(at(t, 0.8, 0.95)) * (1 - at(t, 4.1, 4.25));
+  const turn = ease(at(t, 1.45, 2.0)) - ease(at(t, 8.3, 8.85));
+  const front = turn > 0.5, squash = Math.max(0.02, Math.abs(Math.cos(Math.PI * turn)));
+  g.fillStyle = C.shade; g.beginPath(); g.ellipse(400, 372, 290 * squash, 15, 0, 0, 7); g.fill();
+  g.save(); g.translate(400, 208 - 10 * Math.sin(Math.PI * turn)); g.scale(squash, 1);
+  front ? frontView(t) : backView(press);
+  g.restore();
+  // One caption at a time says what is happening.
+  const captions = [[0.15, 1.4, "Hold L4 and R4"], [2.05, 4.1, "Talk"], [4.3, 8.25, "Let go, and Claude answers"]];
+  for (const [a, b, text] of captions) {
+    const show = Math.min(at(t, a, a + 0.15), 1 - at(t, b - 0.1, b));
+    if (show > 0) { g.globalAlpha = show; words(text, 400, 414, 25, C.ink, "center", 700); g.globalAlpha = 1; }
+  }
+}
+// render.sh opens this page with #frames=20 to get every frame, at that many per second, as text.
+const fps = Number(new URLSearchParams(location.hash.slice(1)).get("frames"));
+if (fps) {
+  const out = document.createElement("pre");
+  for (let i = 0; i < DURATION * fps; i++) { draw(i / fps); out.append(g.canvas.toDataURL("image/png") + "\n"); }
+  document.body.append(out);
+} else requestAnimationFrame(function loop(ms) { draw(ms / 1000); requestAnimationFrame(loop); });
+</script>
