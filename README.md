@@ -3,6 +3,11 @@
 Talk to Claude Code, Codex or OpenCode from Steam Deck Gaming Mode. Hold two back buttons, speak, let go, and hear
 the answer without leaving your game.
 
+It's a fantastic way to control the Deck itself, too: with full access turned on, the agent can run
+commands, change settings and manage files while you play.
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrocolon93)
+
 - **Trigger:** a button shortcut (default L4 + R4) or Talk in the Quick Access Menu.
 - **Speech:** on the Deck, on another computer on your network, or in the cloud. Listening and
   speaking are set separately.
@@ -13,23 +18,23 @@ the answer without leaving your game.
 
 ## Install
 
-You need Node, pnpm and SSH access to the Deck.
+There is no ready-made download yet, so you need a computer with Node, pnpm and SSH access to the Deck.
 
     pnpm install
-    scripts/deploy.sh deck@DECK_ADDRESS --voice --agents
+    scripts/deploy.sh deck@DECK_ADDRESS
 
-`--voice` sets up speech on the Deck and [VoiceMode](https://github.com/mbailey/voicemode) for
-terminal sessions (about 1.1 GB). Leave it out if speech runs elsewhere.
-`--agents` installs Codex and OpenCode (about 330 MB to download). Then, on the Deck:
+Then, on the Deck:
 
 1. Open Decky's settings and turn on Developer mode under General.
 2. Under Developer, choose Install Plugin from ZIP File and pick `Downloads/decky-voicemode.zip`.
-3. Sign in to the agents you want, in Konsole or over SSH: `claude` or `codex login --device-auth`.
-   OpenCode has free models that need no account.
-4. Open VoiceMode in the Quick Access Menu. Setup, at the bottom, lists anything still missing.
+3. Open VoiceMode in the Quick Access Menu and choose **Set up speech and agents**, near the bottom.
+   Install speech and at least one agent. None of it needs the sudo password.
+4. Sign in. Codex shows a code to enter on your phone. For Claude Code, open Konsole in Desktop Mode,
+   run `claude` and follow the prompts. OpenCode has free models that need no account.
 
-`scripts/deploy.sh deck@DECK_ADDRESS --sudo` installs the plugin directly instead. It asks for the
-Deck's sudo password and restarts Decky.
+You can also do the setup over SSH: add `--voice` for speech and
+[VoiceMode](https://github.com/mbailey/voicemode) for terminal sessions, and `--agents` for Codex and
+OpenCode. `--sudo` installs the plugin directly, asks for the Deck's sudo password and restarts Decky.
 
 ## Use
 
@@ -96,3 +101,16 @@ Logs on the Deck: `~/homebrew/logs/decky-voicemode/` and
 
 To remove the speech setup, run `scripts/uninstall-voice.sh` on the Deck. Remove the plugin from
 Decky's plugin list.
+
+## Credits
+
+The idea is [Pedro Colon](https://github.com/pedrocolon93)'s. The code, tests and documentation were
+written by an AI agent, Claude, working with Pedro in Claude Code. For that reason, and because it is
+built around AI agents, this plugin does not qualify for the official Decky store.
+
+If you enjoy it, you can [buy Pedro a coffee](https://buymeacoffee.com/pedrocolon93).
+
+## License
+
+[MIT](LICENSE). Speech models, speech packages and agents are downloaded during setup rather than
+included here, and have their own licenses.

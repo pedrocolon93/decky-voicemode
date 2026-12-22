@@ -71,3 +71,24 @@ export const learnCombo = callable("learn_combo");
 export const check = callable<[], Problems>("check");
 export const steamButton = callable<[string, boolean]>("steam_button");
 export const listOptions = callable<[Agent | "stt" | "tts" | "voices"], Option[]>("list_options");
+
+export type Part = "speech" | Agent;
+
+export interface SetupProgress {
+  step: Part | "codex-sign-in" | "";
+  percent: number;
+  message: string;
+  error: string;
+  url: string;
+  code: string;
+}
+
+export interface SetupStatus {
+  parts: Record<Part, { installed: boolean; problem: string }>;
+  progress: SetupProgress;
+}
+
+export const setupStatus = callable<[], SetupStatus>("setup_status");
+export const setupInstall = callable<[Part]>("setup_install");
+export const setupSignInCodex = callable("setup_sign_in_codex");
+export const setupCancel = callable("setup_cancel");

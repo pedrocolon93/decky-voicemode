@@ -13,6 +13,7 @@ import {
 } from "./backend";
 import { Conversation } from "./Conversation";
 import { OptionPicker } from "./OptionPicker";
+import { SetupModal } from "./SetupModal";
 import { setSteamInput } from "./steamInput";
 
 const PHASES: Record<Phase, string> = {
@@ -427,6 +428,11 @@ function Content() {
 
       <PanelSection title="Setup">
         <Status problems={problems} />
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={() => showModal(<SetupModal onDone={runCheck} />)}>
+            Set up speech and agents
+          </ButtonItem>
+        </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={runCheck}>Check again</ButtonItem>
         </PanelSectionRow>

@@ -9,6 +9,7 @@ from voicebridge import agents, speech
 from voicebridge.buttons import BUTTONS, ComboMatcher, DeckController, valid_combo
 from voicebridge.config import Config
 from voicebridge.engine import Engine
+from voicebridge.setup import Setup, status
 
 LEARN_SECONDS = 10
 
@@ -22,6 +23,8 @@ class Plugin:
         for warning in self.config.load():
             decky.logger.warning(warning)
         self.engine = Engine(self.config, decky.emit, decky.logger)
+        self.setup = Setup(
+            os.path.join(decky.DECKY_PLUGIN_DIR, "scripts"), lambda state: decky.emit("voicemode_setup", state))
         self.matcher = ComboMatcher(self._pressed, self._released)
         self.controller = DeckController(self.matcher.update, decky.logger)
         self._apply_input()
@@ -29,6 +32,7 @@ class Plugin:
 
     async def _unload(self) -> None:
         self.controller.stop()
+        await self.setup.cancel()
         await self.engine.close()
         for task in list(self.tasks):
             task.cancel()
@@ -133,6 +137,18 @@ class Plugin:
     async def test_voice(self) -> None:
         if not self.engine.busy:
             await self.engine.say("Hi, this is how I sound.")
+
+    async def setup_status(self) -> dict[str, Any]:
+        return {"parts": await status(), "progress": self.setup.state}
+
+    async def setup_install(self, step: str) -> None:
+        self.setup.install(step)
+
+    async def setup_sign_in_codex(self) -> None:
+        self.setup.sign_in_codex()
+
+    async def setup_cancel(self) -> None:
+        await self.setup.cancel()
 
     async def check(self) -> dict[str, str]:
         """Problems by area; an empty string means that area is fine."""

@@ -6,7 +6,7 @@ pnpm run build
 rm -rf out
 stage=out/decky-voicemode
 mkdir -p "$stage/dist" "$stage/py_modules" "$stage/server" "$stage/scripts"
-cp plugin.json package.json main.py README.md "$stage/"
+cp plugin.json package.json main.py README.md LICENSE "$stage/"
 cp dist/index.js "$stage/dist/"
 mkdir "$stage/py_modules/voicebridge"
 cp py_modules/voicebridge/*.py "$stage/py_modules/voicebridge/"

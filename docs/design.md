@@ -54,6 +54,13 @@ listening on 127.0.0.1:2022 (STT) and :8880 (TTS), VoiceMode's default ports. Mo
 demand and unload when idle, to give memory back to games. STT and TTS are each set
 independently to local, LAN or cloud.
 
+## Setup from the panel
+
+`setup.py` runs the same install scripts that are used over SSH, one step at a time. The scripts are quiet
+while downloading, so progress is estimated from how much their folders have grown. Codex sign-in uses its
+device code, which can be entered on a phone. Claude Code's sign-in needs a code pasted back into a
+terminal, so it stays in Desktop Mode.
+
 ## Safety
 
 - Voice input is error-prone, so the default permission level only allows reading and searching. "Edit files" and "Full access" are explicit choices.

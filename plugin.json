@@ -5,7 +5,7 @@
   "api_version": 1,
   "publish": {
     "tags": ["voice", "claude", "accessibility"],
-    "description": "Talk to Claude Code from Gaming Mode.",
+    "description": "Talk to Claude Code, Codex or OpenCode from Gaming Mode.",
     "image": ""
   }
 }

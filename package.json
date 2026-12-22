@@ -1,9 +1,11 @@
 {
   "name": "decky-voicemode",
-  "version": "0.1.0",
-  "description": "Talk to Claude Code from Steam Deck Gaming Mode.",
+  "version": "0.2.0",
+  "description": "Talk to Claude Code, Codex or OpenCode from Steam Deck Gaming Mode.",
   "type": "module",
   "private": true,
+  "repository": "github:pedrocolon93/decky-voicemode",
+  "funding": "https://buymeacoffee.com/pedrocolon93",
   "scripts": {
     "build": "rollup -c",
     "typecheck": "tsc --noEmit",
@@ -11,7 +13,7 @@
     "package": "scripts/package.sh"
   },
   "author": "Pedro Colon",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
     "@decky/ui": "^5.0.4",

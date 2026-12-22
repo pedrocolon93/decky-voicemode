@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install Codex and OpenCode on the Steam Deck. Run as deck; never needs sudo.
-# Leaves alone any copy that is already installed. Usage: install-agents.sh [codex] [opencode]
+# Install Claude Code, Codex and OpenCode on the Steam Deck. Run as deck; never needs sudo.
+# Leaves alone any copy that is already installed. Usage: install-agents.sh [claude] [codex] [opencode]
 set -euo pipefail
 
 CODEX_VERSION=0.179.0
@@ -21,9 +21,11 @@ add() {
   if command -v "$1" >/dev/null; then echo "$1 is already installed"; return; fi
   local archive="$CACHE/$1.tgz" stage
   if ! echo "$3  $archive" | sha256sum -c --status 2>/dev/null; then
+    echo "Downloading $1"
     curl -fsSL --retry 3 -o "$archive" "$2"
     echo "$3  $archive" | sha256sum -c --status || { echo "Checksum mismatch: $1" >&2; return 1; }
   fi
+  echo "Unpacking $1"
   stage="$(mktemp -d "$ROOT/tmp.XXXXXX")"
   tar -xzf "$archive" -C "$stage" --no-same-owner
   chmod 755 "$stage"
@@ -34,9 +36,21 @@ add() {
   echo "Installed $("$BIN/$1" --version)"
 }
 
+# Claude Code's own installer checks its download and keeps it up to date.
+add_claude() {
+  if command -v claude >/dev/null; then echo "claude is already installed"; return; fi
+  echo "Installing Claude Code"
+  local installer="$CACHE/claude-install.sh"
+  curl -fsSL --retry 3 -o "$installer" https://claude.ai/install.sh
+  bash "$installer"
+  rm -f "$installer"
+  [[ -x $BIN/claude ]] || { echo "Claude Code did not install" >&2; return 1; }
+}
+
 (( $# )) || set -- codex opencode
 for agent in "$@"; do
   case "$agent" in
+    claude) add_claude ;;
     codex) add codex "https://github.com/openai/codex/releases/download/rust-v$CODEX_VERSION/codex-package-x86_64-unknown-linux-musl.tar.gz" "$CODEX_SHA" bin/codex ;;
     opencode) add opencode "https://github.com/anomalyco/opencode/releases/download/v$OPENCODE_VERSION/opencode-linux-x64.tar.gz" "$OPENCODE_SHA" opencode ;;
     *) echo "Unknown agent: $agent" >&2; exit 2 ;;

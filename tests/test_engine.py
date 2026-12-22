@@ -356,6 +356,7 @@ def plugin(tmp_path, monkeypatch):
 
     decky = main.decky
     monkeypatch.setattr(decky, "DECKY_PLUGIN_SETTINGS_DIR", str(tmp_path), raising=False)
+    monkeypatch.setattr(decky, "DECKY_PLUGIN_DIR", str(tmp_path), raising=False)
     monkeypatch.setattr(decky, "logger", logging.getLogger("decky"), raising=False)
     monkeypatch.setattr(decky, "emit", emit, raising=False)
     p = main.Plugin()
