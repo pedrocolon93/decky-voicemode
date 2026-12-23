@@ -13,7 +13,6 @@ commands, change settings and manage files while you play.
 **Easy install:** on your Deck, in Desktop Mode, download the installer above and double-click it. You need
 [Decky Loader](https://decky.xyz) first. [Other ways to install](#install)
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrocolon93)
 
 - **Trigger:** a button shortcut (default L4 + R4) or Talk in the Quick Access Menu.
 - **Speech:** on the Deck, on another computer on your network, or in the cloud. Listening and
@@ -138,11 +137,9 @@ Decky's plugin list.
 
 ## Credits
 
-The idea is [Pedro Colon](https://github.com/pedrocolon93)'s. The code, tests and documentation were
-written by an AI agent, Claude, working with Pedro in Claude Code. For that reason, and because it is
-built around AI agents, this plugin does not qualify for the official Decky store.
+While I wrote this with Claude, I thought it would be a fantastic idea, and its simple and effective for managing your Steam deck. If decky ever lets us put this on there, I will happily upload it. 
 
-If you enjoy it, you can [buy Pedro a coffee](https://buymeacoffee.com/pedrocolon93).
+If you enjoy it, you can [buy me a coffee](https://buymeacoffee.com/pedrocolon93).
 
 ## License
 
